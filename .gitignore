@@ -1,0 +1,27 @@
+# Gradle / ビルド成果物
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# ローカル環境・IDE設定
+local.properties
+*.iml
+.idea/workspace.xml
+.idea/navEditor.xml
+.idea/assetWizardSettings.xml
+.idea/caches/
+.DS_Store
+Thumbs.db
+
+# 署名鍵・秘密情報
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+
+# ログ・一時ファイル
+*.log
+out/

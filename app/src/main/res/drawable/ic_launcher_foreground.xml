@@ -1,0 +1,49 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 中央線オレンジの路線ライン (斜めに走る太い線) -->
+    <path
+        android:strokeColor="#E85A1B"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M48,82 L64,26" />
+
+    <!-- 駅ノード 1 (下側の駅) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#E85A1B"
+        android:strokeWidth="2.5"
+        android:pathData="M52.5,66 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+
+    <!-- 駅ノード 2 (上側の駅) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#E85A1B"
+        android:strokeWidth="2.5"
+        android:pathData="M60,40 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+
+    <!-- 運行中の点々 (軌道上の軌跡) -->
+    <path
+        android:fillColor="#FF7A38"
+        android:pathData="M54.5,59 m-1,0 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0" />
+    <path
+        android:fillColor="#FF7A38"
+        android:pathData="M58,47 m-1,0 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0" />
+
+    <!-- 在線表示：赤い三角マーカー (発光感を出す赤〜オレンジ) -->
+    <!-- 外側の光・枠線 -->
+    <path
+        android:fillColor="#FF5252"
+        android:strokeColor="#FFD54F"
+        android:strokeWidth="1.2"
+        android:strokeLineJoin="round"
+        android:pathData="M56.2,49.2 L52.2,55.5 C51.7,56.3 52.3,57.3 53.2,57.3 L60.2,57.3 C61.1,57.3 61.7,56.3 61.2,55.5 L57.2,49.2 C56.8,48.5 56.6,48.5 56.2,49.2 Z" />
+
+    <!-- 内側の白抜き三角 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M56.2,51.2 L54.2,54.5 L58.2,54.5 Z" />
+</vector>
