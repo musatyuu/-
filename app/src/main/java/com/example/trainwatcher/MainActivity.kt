@@ -1089,7 +1089,7 @@ private fun resolveTrainTypeBadgeColor(typeLabel: String): Color = when (normali
     "通勤特快" -> Color(0xFFE81A7C)
     "通勤快速" -> Color(0xFF8E24AA)
     "ホリデー快速" -> Color(0xFFEE58C4)
-    "特別快速" -> Color(0xFF00838F)
+    "特別快速" -> Color(0xFF00B7FF)
     "特急" -> Color(0xFFD32F2F)
     else -> Color(0xFF4A5568)
 }
@@ -1102,7 +1102,7 @@ private fun resolveTrainTypeTextColor(typeLabel: String): Color = when (normaliz
     "通勤特快" -> Color(0xFFFF5CA8)
     "通勤快速" -> Color(0xFF8E24AA)
     "ホリデー快速" -> Color(0xFFEE58C4)
-    "特別快速" -> Color(0xFF2DD4BF)
+    "特別快速" -> Color(0xFF00B7FF)
     "特急" -> Color(0xFFFF6B6B)
     else -> Color(0xFFCBD5E1)
 }
@@ -1832,12 +1832,26 @@ private fun splitLocationStations(raw: String): List<String> =
     if (raw.isEmpty()) emptyList() else raw.split(Regex("""[→➔⇒・〜~－\-]+""")).map { it.trim() }.filter { it.isNotEmpty() }
 
 private fun resolveOriginStationDisplayName(train: TrainUiItem, displayStops: List<StationStopUi>): String {
+    val destName = toDisplayStationName(train.destination).ifBlank { train.destination.trim() }
+    val destKey = canonicalStationKey(train.destinationKey).ifEmpty { canonicalStationKey(destName) }
+
+    // 1. 時刻表（displayStops）の先頭駅が終着駅と異なる場合のみ採用
     val first = displayStops.firstOrNull()
     val firstKey = first?.let { canonicalStationKey(it.stationKey.ifBlank { it.stationName }) }.orEmpty()
-    if (!first?.stationName.isNullOrBlank() && (firstKey in ITSUKAICHI_LINE_STATION_KEYS || firstKey in OME_LINE_STATION_KEYS)) {
-        return first.stationName
+    val firstName = first?.stationName.orEmpty().trim()
+    if (firstName.isNotBlank() && (displayStops.size > 1 || (destKey.isNotEmpty() && firstKey != destKey))) {
+        return firstName
     }
-    return toDisplayStationName(train.originStationKey).ifBlank { first?.stationName.orEmpty().ifBlank { toDisplayStationName(train.fromStation) } }
+
+    // 2. originStationKey から取得（終着駅と同じなら無効扱い）
+    val originName = toDisplayStationName(train.originStationKey).trim()
+    val originKey = canonicalStationKey(originName)
+    if (originName.isNotBlank() && (destKey.isEmpty() || originKey != destKey)) {
+        return originName
+    }
+
+    // 3. 時刻情報がない場合は fromStation にフォールバックしない（終着駅や現在地が入るのを防ぐ）
+    return ""
 }
 
 private enum class ThroughRoutePattern(val label: String) {
@@ -2186,6 +2200,7 @@ enum class OperationStatus(val label: String, val colorHex: Long) {
     DELAYED("遅延中", 0xFFFF9800),
     SUSPENDED("運休", 0xFFEF4444),
     DEST_CHANGED("行先変更", 0xFFA855F7),
+    TYPE_CHANGED("種別変更", 0xFF0EA5E9),
     NORMAL("平常運転", 0xFF22C55E)
 }
 
@@ -2204,6 +2219,7 @@ private fun normalizeTrainStatus(rawStatus: String, delayMinutes: Int?, preventS
     return when {
         explicitCancel && !preventSuspension -> "運休"
         trimmed == "行先変更" || trimmed.contains("行先") -> "行先変更"
+        trimmed == "種別変更" || trimmed.contains("種別") -> "種別変更" // ★追加
         trimmed == "臨時列車" || trimmed.contains("臨時") -> OperationStatus.EXTRA_TRAIN.label
         delayVal > 0 || trimmed.contains("遅延") || trimmed.contains("遅れ") -> "遅延"
         else -> "平常運転"
@@ -2618,8 +2634,19 @@ private fun isRoutineLocalSwitch(
 
     if (schedNorm == "快速") return true
 
+    val isInbound = isInboundDirection(railDirection)
+    val locBlob = "$currentLocation $fromStation $toStation $destination".lowercase(java.util.Locale.ROOT)
+
+    // 下り線：青梅特快が青梅線内（立川・小作・河辺・青梅・奥多摩方面）で各駅停車になるのは通常切替
+    if (!isInbound && schedNorm == "青梅特快") {
+        val omeSwitchRegex = Regex(
+            "立川|西立川|東中神|中神|昭島|拝島|牛浜|福生|羽村|小作|河辺|東青梅|青梅|奥多摩|" +
+                    "tachikawa|nishitachikawa|higashinakagami|nakagami|akishima|haijima|ushihama|fussa|hamura|ozaku|kabe|higashiome|ome|okutama"
+        )
+        if (omeSwitchRegex.containsMatchIn(locBlob)) return true
+    }
+
     if (schedNorm in SPECIAL_TYPE_LABELS) {
-        val locBlob = "$currentLocation $fromStation $toStation $destination".lowercase(java.util.Locale.ROOT)
         return Regex("立川|日野|西国立|矢川|tachikawa|hino|nishikunitachi|yagawa")
             .containsMatchIn(locBlob)
     }
@@ -2736,6 +2763,12 @@ private suspend fun fetchTrainsForLineFromWorker(
                 destination = destination,
                 railDirection = railDirection
             )
+            val finalRawStatus = when {
+                effectiveRawStatus.contains("運休") -> effectiveRawStatus
+                isDestChanged -> "行先変更"
+                isTypeChanged -> "種別変更"
+                else -> effectiveRawStatus
+            }
 
             initialTrains.add(
                 TrainUiItem(
@@ -2812,6 +2845,7 @@ fun TrainStatusCard(item: TrainUiItem, onClick: () -> Unit) {
     val statusColor = when {
         isExtra -> Color(OperationStatus.EXTRA_TRAIN.colorHex)
         statusText == "行先変更" -> Color(0xFFE05A2B)
+        statusText == "種別変更" -> Color(OperationStatus.TYPE_CHANGED.colorHex) // ★追加
         statusText == "運休" -> Color(0xFFD62828)
         statusText == "遅延" -> Color(0xFFD92626)
         else -> Color(0xFF1F7A3E)
@@ -4491,6 +4525,7 @@ private fun TrainDetailTimelineSheet(
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 8.dp)) {
+        // 1. 路線名（＋閉じるボタン）
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -4499,20 +4534,23 @@ private fun TrainDetailTimelineSheet(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .background(resolvedLine.badgeColor)
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                    .background(resolvedLine.lineColor)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
                 Text(
-                    formatDetailHeaderTitle(resolvedLine),
-                    color = if (resolvedLine == LineFilter.CHUO_SOBU) Color.Black else Color.White,
+                    text = formatDetailHeaderTitle(resolvedLine),
+                    color = Color.White,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
             IconButton(onClick = onClose) {
-                Icon(Icons.Default.Close, contentDescription = "閉じる", tint = Color(0xFFCCCCCC))
+                Icon(Icons.Default.Close, contentDescription = "閉じる", tint = Color.White)
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // 2. 列番・種別・定時（遅延/臨時など）
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -4539,27 +4577,43 @@ private fun TrainDetailTimelineSheet(
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+
+        // 3. 行先（＋始発）
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
+        ) {
             Text(
                 "${train.destination.ifBlank { "行先不明" }}行",
                 color = Color.White,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold
             )
-            val originDisplay = visibleStops.firstOrNull()?.stationName?.takeIf { it.isNotBlank() }
-                ?: resolveOriginStationDisplayName(train, visibleStops)
+            val originDisplay = if (hasNoScheduleData) {
+                resolveOriginStationDisplayName(train, emptyList()).ifBlank { "情報なし" }
+            } else {
+                resolveOriginStationDisplayName(train, visibleStops).ifBlank { "情報なし" }
+            }
             Text("始発: $originDisplay", color = Color(0xFFCCCCCC), fontSize = 14.sp)
         }
+
+        // 4. 現在地（＋直通案内・更新時刻）
         if (throughLabel != null) {
             Text(
                 throughLabel,
                 color = Color(0xFF90CAF9),
                 fontSize = 12.sp,
-                modifier = Modifier.padding(top = 2.dp)
+                modifier = Modifier.padding(top = 4.dp)
             )
         }
         if (train.currentLocation.isNotBlank()) {
-            Text("現在地: ${train.currentLocation}", color = Color(0xFFBDBDBD), fontSize = 13.sp)
+            Text(
+                "現在地: ${train.currentLocation}",
+                color = Color(0xFFBDBDBD),
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
