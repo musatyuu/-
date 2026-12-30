@@ -454,8 +454,8 @@ private val STATION_KEY_TO_JA: Map<String, String> = mapOf(
     "higashi-akiru" to "東秋留", "higashiakiru" to "東秋留", "akigawa" to "秋川", "musashi-hikida" to "武蔵引田",
     "musashihikida" to "武蔵引田", "hikida" to "引田", "musashi-masudo" to "武蔵増戸", "musashimasudo" to "武蔵増戸",
     "musashi-masuko" to "武蔵増戸", "musashimasuko" to "武蔵増戸", "masuko" to "武蔵増戸",
-    "musashi-itsukaichi" to "武蔵五日市", "musashiitsukaichi" to "武蔵五日市"
-
+    "musashi-itsukaichi" to "武蔵五日市", "musashiitsukaichi" to "武蔵五日市","Hakuba" to "白馬","Nagano" to "長野",
+    "Tateyama" to "館山","Awa-Kamogawa" to "安房鴨川"
 
 )
 private val TOZAI_DIRECT_STATION_KEYS: Map<String, String> = mapOf(
